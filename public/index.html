@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulacrum — roleplay</title>
+  <meta name="description" content="A local-first roleplay bench for any OpenAI-compatible server.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236c5ce7'/%3E%3Cpath d='M16 7l2.4 6.6L25 16l-6.6 2.4L16 25l-2.4-6.6L7 16l6.6-2.4z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem('simulacrum-theme');
+        var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = stored || (dark ? 'dark' : 'light');
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="Simulacrum home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="22" height="22"><path d="M16 3l3.2 9.8L29 16l-9.8 3.2L16 29l-3.2-9.8L3 16l9.8-3.2z" fill="currentColor"/></svg>
+      </span>
+      <span class="brand-name">Simulacrum</span>
+    </a>
+    <nav class="topnav" aria-label="Main">
+      <a class="navlink" href="#/settings" data-nav="settings">Settings</a>
+      <button class="icon-btn" id="theme-toggle" type="button" title="Toggle light / dark theme" aria-label="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.4v2.6M12 19v2.6M2.4 12h2.6M19 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2L17 7M7 17l-1.8 1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 019.8 4a8.4 8.4 0 102.9 16.1A8.4 8.4 0 0020 14.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="view" class="view" aria-live="polite"></main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- New simulation -->
+  <dialog id="new-sim-dialog" class="modal">
+    <form id="new-sim-form" class="modal-form" novalidate>
+      <header class="modal-head">
+        <h2>Make a new simulation</h2>
+        <p class="modal-sub">Pick a prompt, give it a name, and the world starts there.</p>
+      </header>
+      <div class="field">
+        <label for="ns-title">Title</label>
+        <input id="ns-title" name="title" type="text" maxlength="120" placeholder="The rain over Ash Street" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="ns-preset">Start from a preset</label>
+        <select id="ns-preset" name="preset">
+          <option value="">Blank prompt</option>
+        </select>
+        <p class="hint">Choosing a preset fills the system prompt below. You can edit anything afterward.</p>
+      </div>
+      <div class="field">
+        <label for="ns-prompt">System prompt</label>
+        <textarea id="ns-prompt" name="systemPrompt" rows="9" placeholder="Describe the world, the rules, the narrator's voice, and how the AI should behave…"></textarea>
+      </div>
+      <details class="advanced">
+        <summary>Advanced</summary>
+        <div class="advanced-grid">
+          <div class="field">
+            <label for="ns-model">Model override</label>
+            <input id="ns-model" name="model" type="text" placeholder="Use the model from Settings" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="ns-temp">Temperature override</label>
+            <input id="ns-temp" name="temperature" type="number" step="0.1" min="0" max="2" placeholder="Use Settings">
+          </div>
+        </div>
+      </details>
+      <footer class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="ns-create">Create simulation</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Simulation settings -->
+  <dialog id="sim-settings-dialog" class="modal">
+    <form id="sim-settings-form" class="modal-form" novalidate>
+      <header class="modal-head">
+        <h2>Simulation settings</h2>
+        <p class="modal-sub">Changes apply to the next message in this chat.</p>
+      </header>
+      <div class="field">
+        <label for="ss-title">Title</label>
+        <input id="ss-title" name="title" type="text" maxlength="120" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="ss-prompt">System prompt</label>
+        <textarea id="ss-prompt" name="systemPrompt" rows="12"></textarea>
+      </div>
+      <details class="advanced">
+        <summary>Advanced</summary>
+        <div class="advanced-grid">
+          <div class="field">
+            <label for="ss-model">Model override</label>
+            <input id="ss-model" name="model" type="text" placeholder="Use the model from Settings" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="ss-temp">Temperature override</label>
+            <input id="ss-temp" name="temperature" type="number" step="0.1" min="0" max="2" placeholder="Use Settings">
+          </div>
+        </div>
+      </details>
+      <footer class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
+        <button type="submit" class="btn btn-primary">Save changes</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Edit message -->
+  <dialog id="edit-message-dialog" class="modal">
+    <form id="edit-message-form" class="modal-form" novalidate>
+      <header class="modal-head">
+        <h2>Edit message</h2>
+        <p class="modal-sub">Saving removes every message after this one and generates a fresh reply from the edited text.</p>
+      </header>
+      <div class="field">
+        <label for="em-content">Your message</label>
+        <textarea id="em-content" rows="6"></textarea>
+      </div>
+      <footer class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="em-save">Save &amp; regenerate</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Confirm -->
+  <dialog id="confirm-dialog" class="modal modal-sm">
+    <div class="modal-form">
+      <header class="modal-head">
+        <h2 id="cd-title">Are you sure?</h2>
+        <p class="modal-sub" id="cd-text"></p>
+      </header>
+      <footer class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="cd-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="cd-ok">Delete</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <noscript>
+    <div class="noscript">Simulacrum needs JavaScript. The server is running, but the bench is dark without it.</div>
+  </noscript>
+
+  <script src="/presets.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

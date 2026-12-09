@@ -1,0 +1,27 @@
+{
+  "format": "simulacrum.chat",
+  "version": 1,
+  "exportedAt": 1796834733623,
+  "app": "simulacrum-web",
+  "appVersion": "1.1",
+  "simulation": {
+    "title": "The Rain Over Ash Street",
+    "systemPrompt": "You are a noir narrator. Keep it terse.",
+    "model": "mock-model",
+    "temperature": 0.8,
+    "createdAt": 1796834732752,
+    "updatedAt": 1796834732790,
+    "messages": [
+      {
+        "role": "user",
+        "content": "I step out of the rain.",
+        "createdAt": 1796834732756
+      },
+      {
+        "role": "assistant",
+        "content": "I set the glass down. I slide it across the bar.",
+        "createdAt": 1796834732790
+      }
+    ]
+  }
+}

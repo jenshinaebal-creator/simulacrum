@@ -1,0 +1,14 @@
+{
+  "name": "simulacrum",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Local-first roleplay app for any OpenAI-compatible server. Multiple simulations, streaming chat, light and dark themes.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

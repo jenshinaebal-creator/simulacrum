@@ -1,0 +1,16 @@
+node_modules/
+data/
+*.log
+.DS_Store
+
+# Build artefacts
+apk.apk
+*.apk
+public/downloads/
+android/**/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/captures/
+*.keystore
+*.jks
