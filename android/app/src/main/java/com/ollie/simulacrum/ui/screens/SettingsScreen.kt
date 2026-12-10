@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -70,6 +71,16 @@ fun SettingsScreen(
     var model by remember { mutableStateOf(settings.model) }
     var temperature by remember { mutableStateOf(settings.temperature.toString()) }
     var maxTokens by remember { mutableStateOf(settings.maxTokens.toString()) }
+    var searchEnabled by remember { mutableStateOf(settings.searchEnabled) }
+    var searchProvider by remember { mutableStateOf(settings.searchProvider) }
+    var searchBaseUrl by remember { mutableStateOf(settings.searchBaseUrl) }
+    var userName by remember { mutableStateOf(settings.userName) }
+    var contextLimit by remember { mutableStateOf(settings.contextLimit.toString()) }
+    var imageBaseUrl by remember { mutableStateOf(settings.imageBaseUrl) }
+    var imageApiKey by remember { mutableStateOf(settings.imageApiKey) }
+    var imageModel by remember { mutableStateOf(settings.imageModel) }
+    var imageSize by remember { mutableStateOf(settings.imageSize) }
+    var syncBaseUrl by remember { mutableStateOf(settings.syncBaseUrl) }
     var keyVisible by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
@@ -104,6 +115,16 @@ fun SettingsScreen(
                 temperature = temp,
                 maxTokens = max,
                 theme = settings.theme,
+                searchEnabled = searchEnabled,
+                searchProvider = searchProvider,
+                searchBaseUrl = searchBaseUrl.trim(),
+                userName = userName.trim().ifBlank { "You" },
+                contextLimit = contextLimit.toIntOrNull()?.coerceAtLeast(512) ?: 8192,
+                imageBaseUrl = imageBaseUrl.trim(),
+                imageApiKey = imageApiKey.trim(),
+                imageModel = imageModel.trim().ifBlank { "gpt-image-1" },
+                imageSize = imageSize.trim().ifBlank { "1024x1024" },
+                syncBaseUrl = syncBaseUrl.trim(),
             ),
         )
         status = "Saved."
@@ -266,6 +287,146 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            )
+
+            Spacer(Modifier.height(14.dp))
+            Row {
+                OutlinedTextField(
+                    value = userName,
+                    onValueChange = { userName = it },
+                    label = { Text("Your name") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
+                OutlinedTextField(
+                    value = contextLimit,
+                    onValueChange = { contextLimit = it },
+                    label = { Text("Context budget") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                text = "Your name fills {{user}} in prompts. The context budget drives the chat header meter.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            )
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 20.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            SectionTitle(
+                title = "Web search",
+                subtitle = "Lets the model search the public web and read pages while it answers. Needs a model that supports tool calling. Off by default.",
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = searchEnabled, onCheckedChange = { searchEnabled = it })
+                Spacer(Modifier.width(6.dp))
+                Text("Let the model search the web", style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = searchProvider != "searxng",
+                    onClick = { searchProvider = "duckduckgo" },
+                    label = { Text("DuckDuckGo") },
+                )
+                FilterChip(
+                    selected = searchProvider == "searxng",
+                    onClick = { searchProvider = "searxng" },
+                    label = { Text("SearXNG") },
+                )
+            }
+            if (searchProvider == "searxng") {
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = searchBaseUrl,
+                    onValueChange = { searchBaseUrl = it },
+                    label = { Text("SearXNG base URL") },
+                    placeholder = { Text("https://searx.example.com") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Text(
+                text = "DuckDuckGo works without a key. A SearXNG instance must allow format=json.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            )
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 20.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            SectionTitle(
+                title = "Image generation",
+                subtitle = "An OpenAI-compatible /images/generations endpoint. The Illustrate button uses it.",
+            )
+            OutlinedTextField(
+                value = imageBaseUrl,
+                onValueChange = { imageBaseUrl = it },
+                label = { Text("Image base URL") },
+                placeholder = { Text("https://api.openai.com/v1") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = imageApiKey,
+                onValueChange = { imageApiKey = it },
+                label = { Text("Image API key") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row {
+                OutlinedTextField(
+                    value = imageModel,
+                    onValueChange = { imageModel = it },
+                    label = { Text("Image model") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
+                OutlinedTextField(
+                    value = imageSize,
+                    onValueChange = { imageSize = it },
+                    label = { Text("Size") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                text = "Leave the URL empty to hide Illustrate. The chat key is used when no image key is set.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            )
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 20.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            SectionTitle(
+                title = "Sync",
+                subtitle = "Point this at a running Simulacrum Node server. Push and pull live in the home-screen menu.",
+            )
+            OutlinedTextField(
+                value = syncBaseUrl,
+                onValueChange = { syncBaseUrl = it },
+                label = { Text("Server URL") },
+                placeholder = { Text("http://192.168.1.10:6767") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
             )
 
             HorizontalDivider(

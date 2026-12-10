@@ -1,11 +1,15 @@
 {
   "name": "simulacrum",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "private": true,
-  "description": "Local-first roleplay app for any OpenAI-compatible server. Multiple simulations, streaming chat, light and dark themes.",
+  "description": "Local-first roleplay app for any OpenAI-compatible server. Simulations, characters, lorebooks, branching, media, web search, and image generation.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "verify": "node scripts/verify-syntax.mjs && node scripts/verify-server.mjs && node scripts/verify-web.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
   },
   "engines": {
     "node": ">=20"

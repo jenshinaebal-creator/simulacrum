@@ -1,6 +1,8 @@
 package com.ollie.simulacrum
 
 import android.app.Activity
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +44,9 @@ import com.ollie.simulacrum.ui.screens.SettingsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 @Composable
 fun SimulacrumApp(viewModel: AppViewModel = viewModel()) {
@@ -72,20 +77,60 @@ fun SimulacrumApp(viewModel: AppViewModel = viewModel()) {
             viewModel.events.collect { message -> snackbar.showSnackbar(message) }
         }
 
+        var route by rememberSaveable { mutableStateOf("home") }
+        var showNewDialog by rememberSaveable { mutableStateOf(false) }
+
         val importChat = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
                 try {
                     val text = withContext(Dispatchers.IO) { ChatTransfer.read(context, uri) }
-                    viewModel.importSimulation(text)
+                    val format = runCatching {
+                        Json.parseToJsonElement(text).jsonObject["format"]?.jsonPrimitive?.content
+                    }.getOrNull()
+                    if (format == "simulacrum.bundle") {
+                        viewModel.importBundle(text)
+                    } else {
+                        viewModel.importSimulation(text)
+                    }
                 } catch (e: Exception) {
                     snackbar.showSnackbar(e.message ?: "Could not import that chat.")
                 }
             }
         }
 
-        var route by rememberSaveable { mutableStateOf("home") }
-        var showNewDialog by rememberSaveable { mutableStateOf(false) }
+        val importCard = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                try {
+                    val name = withContext(Dispatchers.IO) { displayName(context, uri) }
+                    val simulation = viewModel.importCharacterCard(uri, name)
+                    if (simulation != null) route = "chat/${simulation.id}"
+                } catch (e: Exception) {
+                    snackbar.showSnackbar(e.message ?: "Could not import that character card.")
+                }
+            }
+        }
+
+        val exportBundle = rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/json"),
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                try {
+                    val json = viewModel.exportBundle()
+                        ?: throw IllegalStateException("Open a simulation first.")
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use {
+                            it.write(json.toByteArray(Charsets.UTF_8))
+                        } ?: throw IllegalStateException("Could not open that file.")
+                    }
+                    snackbar.showSnackbar("Bundle exported.")
+                } catch (e: Exception) {
+                    snackbar.showSnackbar(e.message ?: "Could not export the bundle.")
+                }
+            }
+        }
 
         BackHandler(enabled = route != "home") {
             if (route.startsWith("chat/")) viewModel.closeSimulation()
@@ -129,17 +174,30 @@ fun SimulacrumApp(viewModel: AppViewModel = viewModel()) {
                             viewModel.closeSimulation()
                             route = "home"
                         },
-                        onSend = { viewModel.sendMessage(it) },
+                        onSend = { text, attachments -> viewModel.sendMessage(text, attachments) },
                         onStop = { viewModel.stopStreaming() },
                         onRegenerate = { viewModel.regenerate() },
                         onSuggest = { draft -> viewModel.suggest(draft) },
                         onEditMessage = { id, content -> viewModel.editMessage(id, content) },
-                        onUpdateSimulation = { title, prompt, model, temperature ->
-                            viewModel.updateActiveSimulation(title, prompt, model, temperature)
-                        },
+                        onUpdateSimulation = { updated -> viewModel.updateActiveSimulation(updated) },
                         onDelete = {
                             viewModel.deleteSimulation(simId)
                             route = "home"
+                        },
+                        onPrepareImages = { uris -> viewModel.prepareAttachments(uris) },
+                        onDiscardImages = { attachments -> viewModel.discardAttachments(attachments) },
+                        onLoadModels = {
+                            viewModel.fetchModels(state.settings.baseUrl, state.settings.apiKey)
+                        },
+                        onSelectModel = { model -> viewModel.setActiveModel(model) },
+                        onSummarize = { upTo -> viewModel.summarize(upTo) },
+                        onBranch = { messageId -> viewModel.branchFrom(messageId) },
+                        onSwitchVariant = { messageId, index -> viewModel.switchVariant(messageId, index) },
+                        onIllustrate = { messageId -> viewModel.illustrate(messageId) },
+                        onSpeakerChange = { speakerId -> viewModel.setSpeaker(speakerId) },
+                        onExportBundle = {
+                            val title = state.active?.title ?: "simulation"
+                            exportBundle.launch("${title.replace(Regex("[^A-Za-z0-9._ -]"), "_")}.bundle.json")
                         },
                     )
                 }
@@ -153,6 +211,9 @@ fun SimulacrumApp(viewModel: AppViewModel = viewModel()) {
                     },
                     onNew = { showNewDialog = true },
                     onImport = { importChat.launch(arrayOf("*/*")) },
+                    onImportCard = { importCard.launch(arrayOf("application/json", "image/png")) },
+                    onPush = { viewModel.pushToServer() },
+                    onPull = { viewModel.pullFromServer() },
                     onDelete = { viewModel.deleteSimulation(it) },
                     onSettings = { route = "settings" },
                     onToggleTheme = { viewModel.setTheme(if (darkTheme) "light" else "dark") },
@@ -173,19 +234,28 @@ fun SimulacrumApp(viewModel: AppViewModel = viewModel()) {
                 presets = presets,
                 initial = null,
                 onDismiss = { showNewDialog = false },
-                onSave = { title, prompt, model, temperature ->
+                onSave = { simulation ->
                     showNewDialog = false
                     scope.launch {
-                        val simulation = viewModel.createSimulation(
-                            title = title,
-                            systemPrompt = prompt,
-                            model = model,
-                            temperature = temperature,
-                        )
-                        route = "chat/${simulation.id}"
+                        val created = viewModel.createSimulation(simulation)
+                        route = "chat/${created.id}"
                     }
                 },
             )
         }
     }
+}
+
+private fun displayName(context: android.content.Context, uri: Uri): String {
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) {
+                    val value = cursor.getString(index)
+                    if (!value.isNullOrBlank()) return value
+                }
+            }
+        }
+    return "card.json"
 }

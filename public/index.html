@@ -6,6 +6,9 @@
   <title>Simulacrum — roleplay</title>
   <meta name="description" content="A local-first roleplay bench for any OpenAI-compatible server.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236c5ce7'/%3E%3Cpath d='M16 7l2.4 6.6L25 16l-6.6 2.4L16 25l-2.4-6.6L7 16l6.6-2.4z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <meta name="theme-color" content="#6c5ce7">
   <link rel="stylesheet" href="/styles.css">
   <script>
     (function () {
@@ -95,8 +98,112 @@
       </div>
       <div class="field">
         <label for="ss-prompt">System prompt</label>
-        <textarea id="ss-prompt" name="systemPrompt" rows="12"></textarea>
+        <textarea id="ss-prompt" name="systemPrompt" rows="8"></textarea>
       </div>
+      <details class="advanced">
+        <summary>Character</summary>
+        <div class="advanced-grid">
+          <div class="field">
+            <label for="ss-avatar">Avatar URL</label>
+            <div class="input-row">
+              <input id="ss-avatar" type="text" spellcheck="false" placeholder="/api/attachments/… or data URL">
+              <button class="btn btn-ghost" type="button" id="ss-avatar-pick">Upload</button>
+            </div>
+            <input id="ss-avatar-file" type="file" accept="image/*" hidden>
+          </div>
+          <div class="field">
+            <label for="ss-char-name">Character name</label>
+            <input id="ss-char-name" type="text" placeholder="Leave empty for a narrator-only chat">
+          </div>
+        </div>
+        <div class="field">
+          <label for="ss-char-desc">Description</label>
+          <textarea id="ss-char-desc" rows="3"></textarea>
+        </div>
+        <div class="advanced-grid">
+          <div class="field">
+            <label for="ss-char-personality">Personality</label>
+            <textarea id="ss-char-personality" rows="3"></textarea>
+          </div>
+          <div class="field">
+            <label for="ss-char-scenario">Scenario</label>
+            <textarea id="ss-char-scenario" rows="3"></textarea>
+          </div>
+        </div>
+        <div class="field">
+          <label for="ss-char-first">First message</label>
+          <textarea id="ss-char-first" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label for="ss-char-example">Example dialogue</label>
+          <textarea id="ss-char-example" rows="3"></textarea>
+        </div>
+      </details>
+      <details class="advanced">
+        <summary>Prompt controls</summary>
+        <div class="advanced-grid">
+          <div class="field">
+            <label for="ss-user-name">Your name ({{user}})</label>
+            <input id="ss-user-name" type="text" placeholder="You">
+          </div>
+          <div class="field">
+            <label for="ss-author-depth">Author's note depth</label>
+            <input id="ss-author-depth" type="number" min="0" max="200" step="1" placeholder="4">
+          </div>
+        </div>
+        <div class="field">
+          <label for="ss-author-note">Author's note</label>
+          <textarea id="ss-author-note" rows="2" placeholder="Injected near the end of the history."></textarea>
+        </div>
+        <div class="field">
+          <label for="ss-post-history">Post-history instructions</label>
+          <textarea id="ss-post-history" rows="2" placeholder="Sent after the transcript on every turn."></textarea>
+        </div>
+        <div class="field">
+          <label for="ss-system-suffix">System suffix</label>
+          <textarea id="ss-system-suffix" rows="2" placeholder="Appended to the system prompt."></textarea>
+        </div>
+        <div class="field">
+          <label for="ss-memory">Memory (always true)</label>
+          <textarea id="ss-memory" rows="2" placeholder="Facts the model must never forget."></textarea>
+        </div>
+      </details>
+      <details class="advanced">
+        <summary>Lorebook</summary>
+        <div id="ss-lorebook" class="lore-list"></div>
+        <button class="btn btn-ghost btn-sm" type="button" id="ss-add-lore">Add lore entry</button>
+      </details>
+      <details class="advanced">
+        <summary>Group cast</summary>
+        <div id="ss-characters" class="roster-list"></div>
+        <button class="btn btn-ghost btn-sm" type="button" id="ss-add-character">Add character</button>
+        <p class="hint">With more than one character, the chat shows a speaker picker.</p>
+      </details>
+      <details class="advanced">
+        <summary>Context</summary>
+        <div class="field">
+          <label for="ss-summary">Story summary</label>
+          <textarea id="ss-summary" rows="4" placeholder="Older turns can be compressed into this."></textarea>
+        </div>
+        <div class="input-row">
+          <input id="ss-summary-upto" type="number" min="0" step="1" placeholder="Messages included">
+          <button class="btn btn-ghost btn-sm" type="button" id="ss-summarize">Summarize now</button>
+        </div>
+        <p class="hint">The summary replaces everything before that message index in the model's context.</p>
+      </details>
+      <details class="advanced">
+        <summary>Shelf</summary>
+        <div class="advanced-grid">
+          <div class="field">
+            <label for="ss-tags">Tags (comma separated)</label>
+            <input id="ss-tags" type="text" placeholder="noir, slow burn">
+          </div>
+          <div class="field">
+            <label for="ss-folder">Folder</label>
+            <input id="ss-folder" type="text" placeholder="Ash Street">
+          </div>
+        </div>
+      </details>
       <details class="advanced">
         <summary>Advanced</summary>
         <div class="advanced-grid">

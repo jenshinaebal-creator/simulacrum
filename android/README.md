@@ -42,6 +42,17 @@ Android blocks cleartext HTTP by default; this app explicitly allows it so you c
 
 - **Simulations** — create with a title, system prompt, optional model and temperature override, and a preset (realistic world simulator, fantasy adventure, noir detective, sci-fi derelict). Each simulation has its own message history stored locally.
 - **Chat** — streaming replies, Stop, Regenerate, Copy, and **Edit** on any user message. Editing rewinds the conversation: everything after that message is removed and a fresh reply is generated from the edited text.
+- **Model picker** — the model chip in the chat top bar opens a menu of every id the connection reports, plus **Default** and **Refresh models**.
+- **Characters and cards** — import Tavern V2/V3 cards as JSON or PNG from the home menu. Name, description, personality, scenario, first message, example dialogue, tags, avatar, and lorebook are kept. Avatars show on the shelf.
+- **Lorebook, memory, prompt controls** — keyword lore entries, an always-true memory block, `{{user}}`/`{{char}}` substitution, author's note at depth, post-history instructions, and a system suffix, all editable in the simulation dialog.
+- **Context** — “Summarize old turns” stores a summary and moves the context start point; the header shows a live token estimate against the configured budget.
+- **Alternate takes and branching** — Regenerate stores a sibling take with ‹ 1/2 › arrows; Branch copies the chat up to any message, including its media.
+- **Group cast** — add several characters and pick who replies from the speaker bar.
+- **Images and video** — the paperclip opens the system picker; clips are copied for playback and sampled into frames for the model.
+- **Illustrate** — calls the image endpoint from Settings and adds the picture to the chat.
+- **Voice** — Speak reads a reply with Android TTS.
+- **Web search and tools** — optional search plus dice, calculator, time, and weather tools. The streaming bubble shows what the model is doing.
+- **Bundles and sync** — export a bundle with media through the chat menu; import bundles from the home file button; push and pull against a Simulacrum Node server using the URL in Settings.
 - **Generate a response for me** — the spark button in the composer drafts your next turn (continuing any text already typed), then drops it in the composer to edit before sending. It never touches stored history.
 - **Themes** — White and Dark, plus System. Toggle from the top bar or Settings; the choice persists.
 - **Streaming** — SSE parsing with a plain-JSON fallback for servers that ignore `stream: true`. Partial replies are saved when you press Stop.
@@ -51,6 +62,7 @@ Android blocks cleartext HTTP by default; this app explicitly allows it so you c
 
 - Settings: `<app files>/settings.json`
 - Simulations: `<app files>/simulations/<uuid>.json`
+- Attachments: `<app files>/attachments/` — images and sampled frames as `.jpg`, videos in their original container. Referenced from message JSON and deleted with the simulation.
 - The API key is stored in plain text in app-private storage because it must be sent upstream in an `Authorization` header. It is never written to logs. On a rooted device or with `adb backup`, app data can be extracted; treat the device accordingly.
 - The app has only the `INTERNET` permission.
 
@@ -61,9 +73,14 @@ app/src/main/java/com/ollie/simulacrum/
   MainActivity.kt          edge-to-edge Compose entry point
   App.kt                   root navigation, theme, snackbars
   data/
-    Models.kt              @Serializable settings, simulations, messages
+    Models.kt              @Serializable settings, simulations, messages, attachments
     Storage.kt             atomic JSON files, settings store
-    ChatApi.kt             OkHttp SSE streaming + model listing
+    ChatApi.kt             OkHttp SSE streaming, vision payloads, tool loop, images
+    WebTools.kt            search, page reading, dice, math, time, weather
+    PromptBuilder.kt       characters, lorebook, prompt shaping, summaries
+    CharacterCard.kt       Tavern JSON/PNG card import
+    MediaAttachments.kt    image downscale, video copy and frame sampling
+    ServerSync.kt          push/pull bundles against a Node server
     Presets.kt             asset-backed prompt presets
   ui/
     AppViewModel.kt        state, streaming, edit/regenerate, persistence

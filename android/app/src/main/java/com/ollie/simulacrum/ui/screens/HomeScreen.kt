@@ -3,6 +3,7 @@
 package com.ollie.simulacrum.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,7 +52,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,11 +72,23 @@ fun HomeScreen(
     onOpen: (String) -> Unit,
     onNew: () -> Unit,
     onImport: () -> Unit,
+    onImportCard: () -> Unit,
+    onPush: () -> Unit,
+    onPull: () -> Unit,
     onDelete: (String) -> Unit,
     onSettings: () -> Unit,
     onToggleTheme: () -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<SimulationSummary?>(null) }
+    var query by remember { mutableStateOf("") }
+    var overflow by remember { mutableStateOf(false) }
+    val filtered = state.summaries.filter { summary ->
+        query.isBlank() ||
+            summary.title.contains(query, ignoreCase = true) ||
+            summary.tags.any { it.contains(query, ignoreCase = true) } ||
+            summary.folder.contains(query, ignoreCase = true) ||
+            summary.characterName.contains(query, ignoreCase = true)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -94,6 +111,34 @@ fun HomeScreen(
                     }
                 },
                 actions = {
+                    Box {
+                        IconButton(onClick = { overflow = true }) {
+                            Icon(Icons.Outlined.MoreVert, contentDescription = "More actions")
+                        }
+                        DropdownMenu(expanded = overflow, onDismissRequest = { overflow = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Import character card") },
+                                onClick = {
+                                    overflow = false
+                                    onImportCard()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Push to server") },
+                                onClick = {
+                                    overflow = false
+                                    onPush()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Pull from server") },
+                                onClick = {
+                                    overflow = false
+                                    onPull()
+                                },
+                            )
+                        }
+                    }
                     IconButton(onClick = onToggleTheme) {
                         Icon(
                             imageVector = if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
@@ -137,10 +182,18 @@ fun HomeScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Make new simulation")
                 }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search title, tag, folder…") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.height(8.dp))
             }
 
-            if (state.summaries.isEmpty()) {
+            if (filtered.isEmpty()) {
                 item {
                     OutlinedCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -155,13 +208,17 @@ fun HomeScreen(
                             SparkAvatar(size = 52.dp)
                             Spacer(Modifier.height(14.dp))
                             Text(
-                                text = "Nothing on the shelf yet",
+                                text = if (state.summaries.isEmpty()) "Nothing on the shelf yet" else "Nothing matches that search",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "Every simulation is a separate conversation with its own system prompt, and it keeps the full history.",
+                                text = if (state.summaries.isEmpty()) {
+                                    "Every simulation is a separate conversation with its own system prompt, and it keeps the full history."
+                                } else {
+                                    "Try a different title, tag, or folder."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -169,7 +226,7 @@ fun HomeScreen(
                     }
                 }
             } else {
-                items(items = state.summaries, key = { it.id }) { summary ->
+                items(items = filtered, key = { it.id }) { summary ->
                     SimulationCard(
                         summary = summary,
                         defaultModel = state.settings.model,
@@ -230,6 +287,24 @@ private fun SimulationCard(
     ) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.Top) {
+                val avatar = remember(summary.avatar) {
+                    if (summary.avatar.isNotBlank() && !summary.avatar.startsWith("http")) {
+                        runCatching { android.graphics.BitmapFactory.decodeFile(summary.avatar) }.getOrNull()
+                    } else {
+                        null
+                    }
+                }
+                if (avatar != null) {
+                    Image(
+                        bitmap = avatar.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
                 Text(
                     text = summary.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -272,6 +347,18 @@ private fun SimulationCard(
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (summary.tags.isNotEmpty() || summary.folder.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = (summary.tags + summary.folder.takeIf { it.isNotBlank() }?.let { "📁 $it" }.orEmpty())
+                        .filter { it.isNotBlank() }
+                        .joinToString("  ·  "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Text(
                 text = listOf(
